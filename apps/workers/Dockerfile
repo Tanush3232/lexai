@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Workers share the full API codebase (same ingestion pipeline, same models)
 # ── Build stage ────────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS builder
@@ -17,7 +18,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Use the API's complete requirements (workers need the same deps)
 COPY apps/api/requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --prefix=/install -r requirements.txt
 
 
 # ── Runtime stage ───────────────────────────────────────────────────────────────
