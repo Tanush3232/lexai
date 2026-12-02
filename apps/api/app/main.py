@@ -6,12 +6,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import init_db, engine
 from app.core.logging import setup_logging
 from app.core.storage import init_storage
-from app.core.vector_store import init_vector_store
-from app.core.graph_db import init_graph_db
-from app.core.elasticsearch import init_elasticsearch
+from app.core.vector_store import init_vector_store, close_vector_client
+from app.core.graph_db import init_graph_db, close_graph_driver
+from app.core.elasticsearch import init_elasticsearch, close_es_client
 
 from app.api.v1 import (
     auth,
@@ -38,42 +38,25 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize all connections on startup."""
+    """Initialize all connections on startup and clean up on shutdown."""
     import asyncio
     await init_db()
     await init_storage()
-    await _init_legal_acts_bucket()
     # Non-blocking inits with 10s timeout — server starts even if these are slow
-    for name, coro in [("vector_store", init_vector_store()), ("elasticsearch", init_elasticsearch())]:
+    for name, coro in [
+        ("vector_store", init_vector_store()),
+        ("elasticsearch", init_elasticsearch()),
+        ("graph_db", asyncio.to_thread(init_graph_db)),
+    ]:
         try:
             await asyncio.wait_for(coro, timeout=10)
-        except asyncio.TimeoutError:
-            pass  # logged inside the init functions
         except Exception:
             pass
-    try:
-        init_graph_db()
-    except Exception:
-        pass
     yield
-
-
-async def _init_legal_acts_bucket():
-    """Create the legal-acts MinIO bucket if it doesn't exist."""
-    import asyncio
-    from minio.error import S3Error
-    from app.core.storage import get_storage_client
-
-    def _create():
-        client = get_storage_client()
-        if not client.bucket_exists("legal-acts"):
-            client.make_bucket("legal-acts")
-
-    try:
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, _create)
-    except Exception:
-        pass  # non-fatal
+    await close_es_client()
+    await close_vector_client()
+    close_graph_driver()
+    await engine.dispose()
 
 
 app = FastAPI(

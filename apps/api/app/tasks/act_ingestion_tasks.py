@@ -15,7 +15,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from app.celery_app import celery_app
 from app.core.logging import get_logger
-from app.core.database import engine
+from app.core.database import create_task_engine_and_session
 
 logger = get_logger("act_ingestion_task")
 
@@ -37,8 +37,7 @@ def ingest_legal_act(self, act_id: str, act_title: str, handle_id: str = None):
     """
     logger.info("act_ingestion.started", act_id=act_id, title=act_title)
 
-    async def _run():
-        from app.core.database import AsyncSessionLocal
+    async def _run(TaskSession):
         from app.core.storage import upload_to_bucket
         from app.models.legal_act import LegalAct, LegalActSeedLog
         from app.services.indiacode_scraper import search_act, download_act_pdf, _normalize_title
@@ -46,7 +45,7 @@ def ingest_legal_act(self, act_id: str, act_title: str, handle_id: str = None):
         from sqlmodel import select
         from datetime import datetime
 
-        async with AsyncSessionLocal() as session:
+        async with TaskSession() as session:
             # Load the act record
             result = await session.exec(select(LegalAct).where(LegalAct.id == act_id))
             act = result.first()
@@ -235,12 +234,14 @@ def ingest_legal_act(self, act_id: str, act_title: str, handle_id: str = None):
                 await _log_seed(session, act_title, None, None, 0, "failed", str(e))
                 logger.error("act_ingestion.failed", act_id=act_id, error=str(e), exc_info=True)
 
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(_run())
-    finally:
-        loop.run_until_complete(engine.dispose())
-        loop.close()
+    async def _wrapper():
+        task_engine, TaskSession = create_task_engine_and_session()
+        try:
+            await _run(TaskSession)
+        finally:
+            await task_engine.dispose()
+
+    asyncio.run(_wrapper())
 
 
 async def _log_seed(session, raw_name, matched_title, handle_id, confidence, status, error):

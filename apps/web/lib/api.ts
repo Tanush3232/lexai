@@ -432,14 +432,26 @@ export const auditApi = {
     api.get("/audit/", { params: resourceType ? { resource_type: resourceType } : {} }),
 };
 
-// Usage Analytics (superadmin only)
+export interface UsageFilterParams {
+  start_date?: string;
+  end_date?: string;
+  category?: string;
+  feature_name?: string;
+  model?: string;
+  provider?: string;
+}
+
+// Usage Analytics (ops_admin only)
 export const usageApi = {
-  summary: () => api.get("/usage/summary"),
-  byModel: () => api.get("/usage/by-model"),
-  byFeature: () => api.get("/usage/by-feature"),
-  logs: (page = 1, limit = 50, featureName?: string, model?: string) =>
+  filters: () => api.get("/usage/filters"),
+  summary: (params?: UsageFilterParams) => api.get("/usage/summary", { params }),
+  byCategory: (params?: UsageFilterParams) => api.get("/usage/by-category", { params }),
+  byModel: (params?: UsageFilterParams) => api.get("/usage/by-model", { params }),
+  byFeature: (params?: UsageFilterParams) => api.get("/usage/by-feature", { params }),
+  daily: (params?: UsageFilterParams) => api.get("/usage/daily", { params }),
+  logs: (page = 1, limit = 50, params?: UsageFilterParams) =>
     api.get("/usage/logs", {
-      params: { page, limit, ...(featureName ? { feature_name: featureName } : {}), ...(model ? { model } : {}) },
+      params: { page, limit, ...params },
     }),
   recalculateCosts: () => api.post("/usage/recalculate-costs"),
 };

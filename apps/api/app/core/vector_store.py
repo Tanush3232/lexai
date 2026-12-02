@@ -2,6 +2,7 @@
 Qdrant vector store initialization and operations.
 Handles dense vector storage and retrieval. Combines with ES for hybrid search.
 """
+import asyncio
 from typing import List, Optional, Dict, Any
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
@@ -21,13 +22,30 @@ from app.core.elasticsearch import keyword_search
 logger = get_logger("vector_store")
 
 _client: Optional[AsyncQdrantClient] = None
+_client_loop: Optional[asyncio.AbstractEventLoop] = None
 
 
 def get_vector_client() -> AsyncQdrantClient:
-    global _client
-    if _client is None:
+    global _client, _client_loop
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if _client is None or _client_loop is not loop or (_client_loop is not None and _client_loop.is_closed()):
         _client = AsyncQdrantClient(url=settings.QDRANT_URL, timeout=10)
+        _client_loop = loop
     return _client
+
+
+async def close_vector_client():
+    global _client, _client_loop
+    if _client is not None:
+        try:
+            await _client.close()
+        except Exception:
+            pass
+        _client = None
+        _client_loop = None
 
 
 async def init_vector_store():

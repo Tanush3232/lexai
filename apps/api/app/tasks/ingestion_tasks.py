@@ -17,7 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from app.celery_app import celery_app
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.core.database import engine
+from app.core.database import create_task_engine_and_session
 
 logger = get_logger("ingestion_task")
 
@@ -40,9 +40,8 @@ def ingest_document(self, document_id: str, storage_key: str, document_name: str
     logger.info("ingestion.started", doc_id=document_id, key=storage_key)
     self.update_state(state="STARTED", meta={"step": "downloading"})
 
-    async def _run():
+    async def _run(TaskSession):
         from app.core.storage import download_file
-        from app.core.database import AsyncSessionLocal
         from app.ingestion.pipeline import (
             DocumentParser,
             ClauseSegmenter,
@@ -57,7 +56,7 @@ def ingest_document(self, document_id: str, storage_key: str, document_name: str
         from sqlmodel import select
         from datetime import datetime
 
-        async with AsyncSessionLocal() as session:
+        async with TaskSession() as session:
             try:
                 doc_res = await session.exec(select(Document).where(Document.id == document_id))
                 doc_rec = doc_res.first()
@@ -261,11 +260,11 @@ def ingest_document(self, document_id: str, storage_key: str, document_name: str
                 raise
 
     async def _run_wrapper():
+        task_engine, TaskSession = create_task_engine_and_session()
         try:
-            await _run()
+            await _run(TaskSession)
         finally:
-            # Crucial: Dispose engine connections to avoid loop mismatch in next task
-            await engine.dispose()
+            await task_engine.dispose()
 
     try:
         # Use asyncio.run for robust loop management (handles cleanup better)
@@ -285,9 +284,8 @@ def build_tree_for_document(self, document_id: str):
     from app.models.document import Document, DocumentTree
     from app.models.clause import Clause
 
-    async def _run():
-        from sqlalchemy.ext.asyncio import AsyncSession
-        async with AsyncSession(engine) as session:
+    async def _run(TaskSession):
+        async with TaskSession() as session:
             doc_q = await session.exec(_sel(Document).where(Document.id == document_id))
             doc = doc_q.first()
             if not doc or doc.status != "indexed":
@@ -353,10 +351,11 @@ def build_tree_for_document(self, document_id: str):
                     await session.commit()
 
     async def _wrapper():
+        task_engine, TaskSession = create_task_engine_and_session()
         try:
-            await _run()
+            await _run(TaskSession)
         finally:
-            await engine.dispose()
+            await task_engine.dispose()
 
     try:
         asyncio.run(_wrapper())

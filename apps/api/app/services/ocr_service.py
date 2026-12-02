@@ -90,9 +90,7 @@ async def _ocr_with_gemini(pdf_bytes: bytes, total_pages: int) -> str:
     Converts pages to images via pdf2image, then sends to Gemini.
     """
     from pdf2image import convert_from_bytes
-    from app.ai.gemini_client import get_flash_model
-    from app.core.config import settings
-    import google.generativeai as genai
+    from app.ai.gemini_client import generate_text
 
     loop = asyncio.get_running_loop()
 
@@ -108,7 +106,6 @@ async def _ocr_with_gemini(pdf_bytes: bytes, total_pages: int) -> str:
     )
 
     all_texts = []
-    model = get_flash_model()
 
     for i, img in enumerate(images):
         try:
@@ -117,18 +114,15 @@ async def _ocr_with_gemini(pdf_bytes: bytes, total_pages: int) -> str:
             img.save(img_buffer, format="PNG")
             img_bytes = img_buffer.getvalue()
 
-            # Send to Gemini with image
-            response = await loop.run_in_executor(
-                None,
-                lambda ib=img_bytes: model.generate_content(
-                    [
-                        ocr_prompt,
-                        {"mime_type": "image/png", "data": ib},
-                    ],
-                    request_options={"timeout": 60},
-                ),
+            page_text = await generate_text(
+                ocr_prompt,
+                use_pro=False,
+                temperature=0.1,
+                feature_name="act_ocr",
+                file_bytes=img_bytes,
+                mime_type="image/png",
+                timeout=60,
             )
-            page_text = response.text.strip()
             all_texts.append(page_text)
             logger.debug("ocr.gemini_page_done", page=i + 1, chars=len(page_text))
         except Exception as e:

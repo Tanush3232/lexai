@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ── Build stage ────────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS builder
 
@@ -16,7 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --prefix=/install -r requirements.txt
 
 
 # ── Runtime stage ───────────────────────────────────────────────────────────────

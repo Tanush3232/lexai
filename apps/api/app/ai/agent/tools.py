@@ -65,15 +65,19 @@ async def get_section(doc_id: str, section_id: str) -> List[Dict]:
 
 def traverse_references(clause_id: str, depth: int = 1) -> List[Dict]:
     """4. Follow Neo4j graph :REFERENCES edges to find related clauses."""
-    driver = get_graph_driver()
-    with driver.session() as session:
-        query = """
-        MATCH p=(src:Clause {id: $clause_id})-[:REFERENCES*1..%d]->(dst:Clause)
-        RETURN dst.id AS id, dst.clause_type AS type, dst.text_preview AS text, dst.section_heading AS section
-        """ % max(1, min(depth, 3))
-        
-        result = session.run(query, clause_id=clause_id)
-        return [{"id": r["id"], "type": r["type"], "text": r["text"], "section": r["section"]} for r in result]
+    try:
+        driver = get_graph_driver()
+        with driver.session() as session:
+            query = """
+            MATCH p=(src:Clause {id: $clause_id})-[:REFERENCES*1..%d]->(dst:Clause)
+            RETURN dst.id AS id, dst.clause_type AS type, dst.text_preview AS text, dst.section_heading AS section
+            """ % max(1, min(depth, 3))
+
+            result = session.run(query, clause_id=clause_id)
+            return [{"id": r["id"], "type": r["type"], "text": r["text"], "section": r["section"]} for r in result]
+    except Exception as e:
+        logger.warning("graph.traverse_references_failed", clause_id=clause_id, error=str(e))
+        return []
 
 
 async def search_definitions(term: str, doc_ids: List[str]) -> List[Dict]:

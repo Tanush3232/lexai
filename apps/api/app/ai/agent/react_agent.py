@@ -2,6 +2,7 @@
 ReAct Agent execution loop.
 THINK -> ACT -> OBSERVE -> SYNTHESIZE -> VERIFY
 """
+import asyncio
 import json
 import re
 from typing import Dict, List, Any, Tuple
@@ -299,7 +300,7 @@ class ReActAgent:
                 return []
             return await get_section(doc_id, section_id)
         elif tool_name == "traverse_references":
-            return traverse_references(args.get("clause_id", ""))
+            return await asyncio.to_thread(traverse_references, args.get("clause_id", ""))
         elif tool_name == "search_definitions":
             return await search_definitions(args.get("term", ""), self.doc_ids)
         elif tool_name == "extract_fields":

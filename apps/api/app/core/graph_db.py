@@ -18,8 +18,19 @@ def get_graph_driver() -> Driver:
         _driver = GraphDatabase.driver(
             settings.NEO4J_URI,
             auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
+            connection_timeout=5.0,
         )
     return _driver
+
+
+def close_graph_driver():
+    global _driver
+    if _driver is not None:
+        try:
+            _driver.close()
+        except Exception:
+            pass
+        _driver = None
 
 
 def init_graph_db():

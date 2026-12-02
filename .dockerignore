@@ -1,0 +1,20 @@
+# Build context exclusions (does NOT affect runtime uploads or ingestion limits)
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+node_modules/
+apps/web/node_modules/
+apps/web/.next/
+.env
+.env.*
+!.env.example
+docker-data/
+*.log
+*.pdf
+*.docx
+apps/api/downloaded_acts/
+apps/api/tests/

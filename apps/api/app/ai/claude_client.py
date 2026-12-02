@@ -63,12 +63,19 @@ async def claude_generate_structured(
     )
 
     raw = response.content[0].text if response.content else ""
+    inp = getattr(response.usage, "input_tokens", 0) or 0
+    out = getattr(response.usage, "output_tokens", 0) or 0
     logger.info(
         "claude_generate_structured.completed",
         model=model,
-        input_tokens=response.usage.input_tokens,
-        output_tokens=response.usage.output_tokens,
+        input_tokens=inp,
+        output_tokens=out,
     )
+    try:
+        from app.services.usage_tracker import log_usage
+        await log_usage(model, feature_name, inp, out)
+    except Exception:
+        pass
 
     return _parse_json(raw, feature_name)
 
@@ -92,6 +99,16 @@ async def claude_generate_text(
         system=system_msg,
         messages=[{"role": "user", "content": prompt}],
     )
+    try:
+        from app.services.usage_tracker import log_usage
+        await log_usage(
+            model,
+            "claude_text",
+            getattr(response.usage, "input_tokens", 0) or 0,
+            getattr(response.usage, "output_tokens", 0) or 0,
+        )
+    except Exception:
+        pass
     return response.content[0].text if response.content else ""
 
 
@@ -152,6 +169,16 @@ async def claude_web_search(
                     ),
                 }],
             )
+            try:
+                from app.services.usage_tracker import log_usage
+                await log_usage(
+                    CLAUDE_SONNET,
+                    "claude_web_search",
+                    getattr(response.usage, "input_tokens", 0) or 0,
+                    getattr(response.usage, "output_tokens", 0) or 0,
+                )
+            except Exception:
+                pass
 
             # ── Extract text from the response ───────────────────────────────
             # IMPORTANT: Claude tool-use responses can contain multiple block types:

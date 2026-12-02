@@ -36,14 +36,9 @@ async def get_clause_references(
     current_user: User = Depends(get_current_user),
 ):
     """Get clauses referenced by this clause (Neo4j traversal)."""
-    driver = get_graph_driver()
-    with driver.session() as driver_session:
-        query = """
-        MATCH (src:Clause {id: $clause_id})-[:REFERENCES]->(dst:Clause)
-        RETURN dst.id AS id, dst.clause_type AS type, dst.text_preview AS text, dst.section_heading AS section
-        """
-        result = driver_session.run(query, clause_id=clause_id)
-        return [{"id": r["id"], "type": r["type"], "text": r["text"], "section": r["section"]} for r in result]
+    import asyncio
+    from app.ai.agent.tools import traverse_references
+    return await asyncio.to_thread(traverse_references, clause_id)
 
 
 @router.post("/compare")

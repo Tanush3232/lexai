@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     # LLM models
     GEMINI_MODEL: str = "gemini-3.8-flash"
     GEMINI_PRO_MODEL: str = "gemini-3.8-flash"
+    GEMINI_THINKING_LEVEL: str = "HIGH"
     MAX_CONTEXT_TOKENS: int = 200000
 
     # Agent settings

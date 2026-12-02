@@ -60,3 +60,23 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+
+def create_task_engine_and_session():
+    """Create a per-task NullPool engine + sessionmaker for Celery workers."""
+    from sqlalchemy.pool import NullPool
+
+    task_engine = create_async_engine(
+        settings.POSTGRES_URL,
+        poolclass=NullPool,
+        echo=False,
+        connect_args={"command_timeout": 30},
+    )
+    TaskSession = async_sessionmaker(
+        bind=task_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autocommit=False,
+        autoflush=False,
+    )
+    return task_engine, TaskSession

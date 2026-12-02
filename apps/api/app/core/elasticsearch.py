@@ -5,6 +5,7 @@ Complements Qdrant dense vector search in the hybrid retrieval engine.
 NOTE: elasticsearch-py >= 8.0 deprecated the `body=` keyword argument.
 All queries use explicit keyword arguments instead.
 """
+import asyncio
 from typing import Any, Dict, List, Optional
 from elasticsearch import AsyncElasticsearch
 from elasticsearch.helpers import async_bulk
@@ -14,6 +15,7 @@ from app.core.logging import get_logger
 logger = get_logger("elasticsearch")
 
 _client: Optional[AsyncElasticsearch] = None
+_client_loop: Optional[asyncio.AbstractEventLoop] = None
 
 INDEX_MAPPINGS = {
     "settings": {
@@ -52,15 +54,31 @@ INDEX_MAPPINGS = {
 
 
 def get_es_client() -> AsyncElasticsearch:
-    global _client
-    if _client is None:
+    global _client, _client_loop
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if _client is None or _client_loop is not loop or (_client_loop is not None and _client_loop.is_closed()):
         _client = AsyncElasticsearch(
             hosts=[settings.ELASTICSEARCH_URL],
             request_timeout=30,
             retry_on_timeout=True,
             max_retries=3,
         )
+        _client_loop = loop
     return _client
+
+
+async def close_es_client():
+    global _client, _client_loop
+    if _client is not None:
+        try:
+            await _client.close()
+        except Exception:
+            pass
+        _client = None
+        _client_loop = None
 
 
 async def init_elasticsearch():

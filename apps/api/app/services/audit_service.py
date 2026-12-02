@@ -26,5 +26,8 @@ async def log_action(
         ip_address=ip_address,
     )
     session.add(entry)
-    # Don't commit here — caller commits all changes atomically
-    await session.flush()
+    try:
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise

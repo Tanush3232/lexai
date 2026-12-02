@@ -508,6 +508,7 @@ class LegalWebSearchOrchestrator:
         # Stage 3: Gap analysis
         yield self._step("Analyzing research completeness", "Detecting gaps, weak citations, and missing aspects")
         gap_data = {}
+        confidence = "low"
         try:
             gap_data = await generate_structured(
                 _gap_analysis_prompt(self.query, initial_answer), use_pro=True,

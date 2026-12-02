@@ -17,11 +17,8 @@ celery_app = Celery(
         "app.tasks.ingestion_tasks",
         "app.tasks.translation_tasks",
         "app.tasks.act_ingestion_tasks",
-        "app.tasks.webhook_tasks",
     ],
 )
-
-from celery.schedules import crontab
 
 celery_app.conf.update(
     task_serializer="json",
@@ -41,13 +38,5 @@ celery_app.conf.update(
         "app.tasks.ingestion_tasks.*": {"queue": "ingestion"},
         "app.tasks.translation_tasks.*": {"queue": "translation"},
         "app.tasks.act_ingestion_tasks.*": {"queue": "ingestion"},
-        "app.tasks.webhook_tasks.*": {"queue": "ingestion"},  # We can run lightweight tasks on the ingestion queue
-    },
-    beat_schedule={
-        "maintain-graph-subscription-daily": {
-            "task": "app.tasks.webhook_tasks.check_graph_subscriptions",
-            # Run at midnight UTC daily
-            "schedule": crontab(hour=0, minute=0),
-        },
     },
 )

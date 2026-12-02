@@ -1,5 +1,3 @@
-version: "3.9"
-
 # ──────────────────────────────────────────────────────────────────────────────
 # LexAI · Production Docker Compose
 # Usage: copy .env.example → .env, fill in values, then:
@@ -102,9 +100,10 @@ services:
       - neo4j_data:/data
       - neo4j_logs:/logs
     healthcheck:
-      test: ["CMD", "neo4j", "status"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
+      start_period: 60s
       retries: 5
 
   minio:
@@ -168,19 +167,6 @@ services:
       elasticsearch:
         condition: service_healthy
       minio:
-        condition: service_healthy
-
-  beat:
-    build:
-      context: .
-      dockerfile: apps/workers/Dockerfile
-    container_name: lexai_beat
-    restart: unless-stopped
-    # Override the default worker command to run the beat scheduler instead
-    command: celery -A app.celery_app beat --loglevel=info
-    <<: *api-env
-    depends_on:
-      redis:
         condition: service_healthy
 
   web:

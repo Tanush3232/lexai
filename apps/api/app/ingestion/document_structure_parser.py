@@ -597,52 +597,17 @@ class GeminiStructuredOCRExtractor:
             size_bytes=len(file_bytes),
         )
 
-        # Gemini structured extraction — pass raw bytes as multimodal content
-        loop = asyncio.get_event_loop()
+        # Gemini structured extraction — pass raw bytes through shared client
         try:
-            import google.generativeai as genai
-            from app.core.config import settings
-            from google.generativeai.types import GenerationConfig
-
-            genai.configure(api_key=settings.GOOGLE_API_KEY)
-            model = genai.GenerativeModel(settings.GEMINI_MODEL)
-            config = GenerationConfig(
+            data = await generate_structured(
+                GEMINI_STRUCTURED_OCR_PROMPT,
+                use_pro=True,
                 temperature=0.1,
-                response_mime_type="application/json",
+                feature_name="gemini_ocr_structured",
+                file_bytes=file_bytes,
+                mime_type=mime,
+                timeout=600,
             )
-
-            response = await loop.run_in_executor(
-                None,
-                lambda: model.generate_content(
-                    [
-                        {"mime_type": mime, "data": file_bytes},
-                        GEMINI_STRUCTURED_OCR_PROMPT,
-                    ],
-                    generation_config=config,
-                    request_options={"timeout": 600},  # generous for large docs
-                ),
-            )
-
-            # Track usage
-            try:
-                from app.services.usage_tracker import log_usage
-                usage = getattr(response, "usage_metadata", None)
-                inp = (getattr(usage, "prompt_token_count", 0) or 0) if usage else 0
-                out = (getattr(usage, "candidates_token_count", 0) or 0) if usage else 0
-                await log_usage(settings.GEMINI_MODEL, "gemini_ocr_structured", inp, out)
-            except Exception:
-                pass
-
-            raw = (response.text or "").strip()
-
-            # Strip markdown code fences if present
-            if raw.startswith("```"):
-                import re as _re
-                raw = _re.sub(r"^```(?:json)?\s*", "", raw)
-                raw = _re.sub(r"\s*```$", "", raw)
-
-            import json as _json
-            data = _json.loads(raw)
             # Handle new 'sections' schema or old 'blocks' fallback
             raw_sections = data.get("sections") or data.get("blocks", [])
             blocks = _blocks_from_gemini_markdown_json(raw_sections)
