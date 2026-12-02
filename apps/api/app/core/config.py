@@ -72,8 +72,8 @@ class Settings(BaseSettings):
     EMBEDDING_DIMENSION: int = 3072
 
     # LLM models
-    GEMINI_MODEL: str = "gemini-2.5-pro"
-    GEMINI_PRO_MODEL: str = "gemini-2.5-pro"
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_PRO_MODEL: str = "gemini-3.8-flash"
     MAX_CONTEXT_TOKENS: int = 200000
 
     # Agent settings
